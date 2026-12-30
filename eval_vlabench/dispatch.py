@@ -11,6 +11,7 @@ import os
 import queue
 import re
 import shutil
+import tempfile
 import traceback
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
@@ -196,7 +197,9 @@ def _merge_video_metrics(
     return records
 
 
-def _worker(worker_id: int, port: int, args: Args, jobs: List[Dict[str, Any]], result_queue: mp.Queue) -> None:
+def _worker(
+    worker_id: int, port: int, args: Args, jobs: List[Dict[str, Any]], result_queue: mp.Queue, worker_root: Path
+) -> None:
     """Run multiple episodes while keeping one processor and one socket connection alive."""
     os.environ.setdefault("MUJOCO_GL", "egl")
     os.environ.setdefault("PYOPENGL_PLATFORM", "egl")
@@ -243,7 +246,7 @@ def _worker(worker_id: int, port: int, args: Args, jobs: List[Dict[str, Any]], r
         for job in jobs:
             task = str(job["task"])
             episode_index = int(job["episode_index"])
-            run_dir = Path(args.save_dir) / "_worker_runs" / f"worker_{worker_id:02d}" / task / f"ep_{episode_index:04d}"
+            run_dir = worker_root / f"worker_{worker_id:02d}" / task / f"ep_{episode_index:04d}"
             run_dir.mkdir(parents=True, exist_ok=True)
             try:
                 policy.reset()
@@ -388,11 +391,13 @@ def run(args: Args) -> None:
 
     context = mp.get_context("spawn")
     result_queue: mp.Queue = context.Queue()
+    # A retry must not collect videos left by an interrupted dispatch.
+    worker_root = Path(tempfile.mkdtemp(prefix="_worker_runs_", dir=save_root))
     processes: List[mp.Process] = []
     for worker_id, worker_jobs in enumerate(assignments):
         process = context.Process(
             target=_worker,
-            args=(worker_id, args.base_port + worker_id, args, worker_jobs, result_queue),
+            args=(worker_id, args.base_port + worker_id, args, worker_jobs, result_queue, worker_root),
             daemon=False,
         )
         process.start()
@@ -446,7 +451,7 @@ def run(args: Args) -> None:
         "results": merged_results,
     }
     (save_root / "dispatch_manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-    shutil.rmtree(save_root / "_worker_runs", ignore_errors=True)
+    shutil.rmtree(worker_root, ignore_errors=True)
 
     failed = sum(not result.get("ok", False) for result in merged_results)
     logger.info("Track complete: %d succeeded, %d failed. Metrics: %s", len(jobs) - failed, failed, save_root / "metrics.json")
