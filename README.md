@@ -69,6 +69,14 @@ For each setting, we provide the corresponding fine-tuned checkpoint and a guide
 | VLABench | [Xiaomi-Robotics-1-VLABench](https://huggingface.co/XiaomiRobotics/Xiaomi-Robotics-1-VLABench) | [`eval_vlabench/README.md`](eval_vlabench/README.md) |
 | RoboDojo | — | [official docs](https://github.com/robodojo-benchmark/RoboDojo) |
 
+#### Which RoboCasa365 score should I compare against?
+
+[![Xiaomi-Robotics-1 on RoboCasa365, 57.4% on the official leaderboard](https://img.shields.io/badge/RoboCasa365%20%C2%B7%20XR--1-57.4%25%20success-99531C)](https://physicalysis.com/rankings/manipulation/kitchens?maker=xiaomi#chart "View the results on Physicalysis")
+
+For a local run, use the [reference configuration](eval_robocasa365/README.md#results) and compare with [`summary.json`](eval_robocasa365/summary.json). The reference run completed **1,432 of 2,500 episodes (57.28%)** on `target50`.
+
+The table above reports **57.4%** from the [RoboCasa team’s evaluation](https://github.com/robocasa-benchmark/leaderboard/blob/main/submissions_md/Xiaomi-Robotics_2026_07_08.md). The three success rates were 80.2% on atomic seen tasks, 57.1% on composite seen tasks and 32.1% on composite unseen tasks.
+
 ### 🏠 Efficient Adaptation to New Real-World Tasks
 
 XR-1 adapts to new complex tasks from minimal demonstration data, substantially outperforming the π0.5 baseline:
